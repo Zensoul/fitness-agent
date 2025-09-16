@@ -1,0 +1,61 @@
+version: "3.8"
+services:
+  app:
+    build: .
+    container_name: fitness-agent-app
+    env_file: .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+      - qdrant
+      - textgen
+    volumes:
+      - ./app:/srv/app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  postgres:
+    image: postgres:15
+    container_name: fitness-agent-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: fitness
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7
+    container_name: fitness-agent-redis
+    ports:
+      - "6379:6379"
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: fitness-agent-qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      QDRANT__SERVICE__GRPC_PORT: 6334
+
+  # Optional local LLM web UI server (text-generation-webui) - CPU variant
+  textgen:
+    image: atinoda/text-generation-webui:default-2023.09.02
+    container_name: fitness-agent-textgen
+    restart: unless-stopped
+    ports:
+      - "7860:7860"
+    volumes:
+      - ./models:/root/.local/share/text-generation-webui/models
+    environment:
+      - CLI_ARGS=--api --no-stream
+    # You will download a gguf/ggml model into ./models later
+
+volumes:
+  pgdata:
+  qdrant_data:
